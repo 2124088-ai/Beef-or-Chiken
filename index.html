@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>物理学アルティメットクイズ【精密採点版】</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;900&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Noto Sans JP', sans-serif;
+            background-image: linear-gradient(to bottom right, #1e293b, #0f172a);
+            color: #f8fafc;
+        }
+        .quiz-card {
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.5);
+        }
+        .btn {
+            transition: all 0.2s ease-in-out;
+            will-change: transform;
+        }
+        .btn:hover {
+            transform: translateY(-4px) scale(1.05);
+            box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.3), 0 4px 6px -4px rgb(0 0 0 / 0.3);
+        }
+        .option-btn.correct {
+            animation: correctAnswerPop 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+            background: #22c55e;
+            color: white;
+            border-color: #16a34a;
+        }
+        @keyframes correctAnswerPop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.15); box-shadow: 0 0 20px #22c55e; }
+            100% { transform: scale(1); }
+        }
+        .option-btn.incorrect {
+            background-color: #ef4444;
+            color: white;
+            border-color: #dc2626;
+            animation: incorrectAnswerShake 0.4s ease;
+        }
+        @keyframes incorrectAnswerShake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-8px); }
+            80% { transform: translateX(8px); }
+        }
+        .option-btn.disabled { opacity: 0.6; cursor: not-allowed; }
+        .progress-bar-inner { transition: width 0.5s ease-in-out; }
+        .timer-pulse { animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.15); opacity: 0.9; } }
+        
+        #confetti-container {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 999;
+        }
+        .confetti-piece {
+            position: absolute; width: 10px; height: 20px; opacity: 0;
+            animation: fall 3s linear forwards;
+        }
+        @keyframes fall {
+            0% { transform: translateY(-10vh) rotateZ(0deg) rotateY(0deg); opacity: 1; }
+            100% { transform: translateY(100vh) rotateZ(1080deg) rotateY(720deg); opacity: 0; }
+        }
+        
+        #final-rank, #final-score { animation: resultAppear 1s cubic-bezier(0.19, 1, 0.22, 1) forwards; }
+        @keyframes resultAppear {
+            from { transform: translateY(50px) scale(0.5); opacity: 0; }
+            to { transform: translateY(0) scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+    <div id="quiz-container" class="w-full max-w-2xl mx-auto">
+        <!-- Start Screen -->
+        <div id="start-screen" class="quiz-card p-8 md:p-12 text-center">
+            <h1 class="text-3xl md:text-4xl font-black text-white mb-2">物理学アルティメットクイズ</h1>
+            <p class="text-slate-400 mb-8">難易度を選択して、1/10秒を競う超ハイスピードな頭脳戦に挑もう！</p>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                 <button data-difficulty="easy" class="difficulty-btn w-full bg-green-600 text-white font-bold py-4 px-6 rounded-xl hover:bg-green-700 btn">
+                    EASY<br><small class="font-normal">公式を使いこなせ</small>
+                 </button>
+                 <button data-difficulty="normal" class="difficulty-btn w-full bg-blue-600 text-white font-bold py-4 px-6 rounded-xl hover:bg-blue-700 btn">
+                    NORMAL<br><small class="font-normal">現象を理解せよ</small>
+                 </button>
+                 <button data-difficulty="hard" class="difficulty-btn w-full bg-red-600 text-white font-bold py-4 px-6 rounded-xl hover:bg-red-700 btn">
+                    HARD<br><small class="font-normal">歴史を知り尽くせ</small>
+                 </button>
+            </div>
+        </div>
+
+        <!-- Quiz Screen -->
+        <div id="quiz-screen" class="hidden relative">
+            <div id="confetti-container"></div>
+            <div class="quiz-card p-8 md:p-10">
+                <div class="mb-6">
+                    <div class="flex justify-between items-center mb-2">
+                         <p class="text-sm text-slate-400">問題 <span id="question-number">1</span> / 10</p>
+                         <p class="text-sm font-semibold text-cyan-400">スコア: <span id="score">0</span></p>
+                    </div>
+                    <div class="w-full bg-slate-700 rounded-full h-2.5">
+                        <div id="progress-bar" class="bg-cyan-400 h-2.5 rounded-full progress-bar-inner" style="width: 10%"></div>
+                    </div>
+                     <div id="timer" class="text-center font-black text-5xl text-white mt-4">10.0</div>
+                </div>
+                <h2 id="question-text" class="text-2xl font-bold text-white mb-8 min-h-[100px]"></h2>
+                <div id="answer-options" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                <div id="feedback" class="mt-6 text-center p-4 rounded-lg hidden">
+                    <p id="rationale-text" class="font-semibold"></p>
+                </div>
+                <div class="mt-8 text-center">
+                    <button id="next-btn" class="w-full md:w-auto bg-slate-800 text-white font-bold py-3 px-10 rounded-full hover:bg-slate-700 btn hidden">次の問題へ</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Result Screen -->
+        <div id="result-screen" class="hidden relative">
+            <div id="result-confetti-container" class="absolute inset-0 pointer-events-none overflow-hidden z-10"></div>
+            <div class="quiz-card p-8 md:p-12 text-center">
+                <h2 class="text-2xl font-bold text-slate-300 mb-2">結果発表</h2>
+                <p class="text-8xl font-black text-cyan-400 mb-2" id="final-rank">S</p>
+                <p class="text-lg text-slate-400 mb-4" id="rank-description">素晴らしい！</p>
+                <div class="bg-slate-800/50 p-6 rounded-xl mb-6">
+                    <p class="text-slate-400 text-lg">最終スコア</p>
+                    <p class="text-5xl font-black text-white mb-2" id="final-score">8550</p>
+                    <p class="text-slate-400"><span id="correct-answers">9</span>問正解 / 10問</p>
+                </div>
+                <button id="restart-btn" class="w-full md:w-auto bg-blue-600 text-white font-bold py-3 px-8 rounded-full hover:bg-blue-700 btn text-lg">もう一度挑戦する</button>
+            </div>
+        </div>
+    </div>
+
+<script>
+const questionBank = [
+    // === EASY: 公式 (40問) ===
+    { question: "運動方程式 F=ma の 'F' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "力", isCorrect: true, rationale: "FはForce（力）を表します。" }, { text: "速さ", isCorrect: false, rationale: "速さは 'v' で表されます。" }, { text: "質量", isCorrect: false, rationale: "質量は 'm' で表されます。" }, { text: "加速度", isCorrect: false, rationale: "加速度は 'a' で表されます。" }] },
+    { question: "運動エネルギー K = (1/2)mv² の 'v' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "体積", isCorrect: false, rationale: "体積は 'V' で表されます。" }, { text: "電圧", isCorrect: false, rationale: "電圧は 'V' で表されます。" }, { text: "速さ", isCorrect: true, rationale: "vはvelocity（速さ）を表します。" }, { text: "粘度", isCorrect: false, rationale: "粘度は η や μ で表されます。" }] },
+    { question: "オームの法則 V=IR の 'R' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "抵抗", isCorrect: true, rationale: "RはResistance（抵抗）を表します。" }, { text: "半径", isCorrect: false, rationale: "半径は 'r' で表されます。" }, { text: "放射", isCorrect: false, rationale: "放射は Radiation とも言いますがここでは違います。" }, { text: "回転", isCorrect: false, rationale: "回転は Rotation ですが関係ありません。" }] },
+    { question: "仕事 W = Fx の 'x' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "未知数", isCorrect: false, rationale: "数学では未知数ですが物理では意味を持ちます。" }, { text: "力の向きに動いた距離", isCorrect: true, rationale: "xは力の向きに移動した距離です。" }, { text: "時間", isCorrect: false, rationale: "時間は 't' で表されます。" }, { text: "力の大きさ", isCorrect: false, rationale: "力の大きさは 'F' です。" }] },
+    { question: "圧力 P = F/A の 'A' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "面積", isCorrect: true, rationale: "AはArea（面積）を表します。" }, { text: "加速度", isCorrect: false, rationale: "加速度は 'a' です。" }, { text: "振幅", isCorrect: false, rationale: "振幅は 'A' ですが圧力の公式では面積です。" }, { text: "角度", isCorrect: false, rationale: "角度は θ や α で表されます。" }] },
+    { question: "波の基本式 v = fλ の 'λ' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "振動数", isCorrect: false, rationale: "振動数は 'f' です。" }, { text: "周期", isCorrect: false, rationale: "周期は 'T' です。" }, { text: "波長", isCorrect: true, rationale: "λは波の1周期分の長さ、波長です。" }, { text: "速さ", isCorrect: false, rationale: "速さは 'v' です。" }] },
+    { question: "密度 ρ = m/V の 'V' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "速さ", isCorrect: false, rationale: "速さは 'v' です。" }, { text: "体積", isCorrect: true, rationale: "VはVolume（体積）を表します。" }, { text: "電圧", isCorrect: false, rationale: "電圧も 'V' ですがここでは体積です。" }, { text: "質量", isCorrect: false, rationale: "質量は 'm' です。" }] },
+    { question: "位置エネルギー U = mgh の 'g' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "グラム", isCorrect: false, rationale: "グラムは質量の単位ですがここでは違います。" }, { text: "重力加速度", isCorrect: true, rationale: "gは重力加速度です。" }, { text: "引力定数", isCorrect: false, rationale: "万有引力定数は 'G' です。" }, { text: "高さ", isCorrect: false, rationale: "高さは 'h' です。" }] },
+    { question: "仕事率 P = W/t の 't' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "温度", isCorrect: false, rationale: "温度は 'T' です。" }, { text: "張力", isCorrect: false, rationale: "張力も 'T' ですがここでは違います。" }, { text: "時間", isCorrect: true, rationale: "tはtime（時間）です。" }, { text: "トルク", isCorrect: false, rationale: "トルクは τ です。" }] },
+    { question: "弾性エネルギー U = (1/2)kx² の 'k' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "運動エネルギー", isCorrect: false, rationale: "運動エネルギーは 'K' です。" }, { text: "ばね定数", isCorrect: true, rationale: "kはばねの硬さを示すばね定数です。" }, { text: "ケルビン", isCorrect: false, rationale: "ケルビンは温度の単位ですがここでは違います。" }, { text: "キログラム", isCorrect: false, rationale: "キログラムは質量の単位です。" }] },
+    { question: "電力 P = VI の 'I' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "インダクタンス", isCorrect: false, rationale: "インダクタンスは 'L' です。" }, { text: "電流", isCorrect: true, rationale: "IはIntensity of current（電流）です。" }, { text: "仕事", isCorrect: false, rationale: "仕事は 'W' です。" }, { text: "電圧", isCorrect: false, rationale: "電圧は 'V' です。" }] },
+    { question: "運動量 p = mv の 'p' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "圧力", isCorrect: false, rationale: "圧力は 'P' です。" }, { text: "仕事率", isCorrect: false, rationale: "仕事率も 'P' ですがここでは違います。" }, { text: "位置エネルギー", isCorrect: false, rationale: "位置エネルギーは 'U' です。" }, { text: "運動量", isCorrect: true, rationale: "pはmomentum（運動量）です。" }] },
+    { question: "熱量 Q = mcΔT の 'c' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "熱容量", isCorrect: false, rationale: "熱容量は 'C' です。" }, { text: "比熱", isCorrect: true, rationale: "cはspecific heat（比熱）です。" }, { text: "光速", isCorrect: false, rationale: "光速も 'c' ですが熱量の公式では比熱です。" }, { text: "電荷", isCorrect: false, rationale: "電荷は 'q' や 'Q' です。" }] },
+    { question: "フックの法則 F = kx の 'F' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "摩擦力", isCorrect: false, rationale: "摩擦力は 'f' です。" }, { text: "重力", isCorrect: false, rationale: "重力は 'Fg' です。" }, { text: "弾性力", isCorrect: true, rationale: "Fはばねが元に戻ろうとする弾性力です。" }, { text: "遠心力", isCorrect: false, rationale: "遠心力は慣性力の一種です。" }] },
+    { question: "浮力 F = ρVg の 'ρ' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "物体の密度", isCorrect: false, rationale: "公式のρは流体の密度です。" }, { text: "流体の密度", isCorrect: true, rationale: "ρはfluid density（流体の密度）です。" }, { text: "抵抗率", isCorrect: false, rationale: "抵抗率も 'ρ' ですが浮力の公式では密度です。" }, { text: "圧力", isCorrect: false, rationale: "圧力は 'P' です。" }] },
+    { question: "単振動の周期 T = 2π√(m/k) の 'm' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "メートル", isCorrect: false, rationale: "メートルは長さの単位です。" }, { text: "磁気モーメント", isCorrect: false, rationale: "磁気モーメントは 'm' や 'μ' です。" }, { text: "質量", isCorrect: true, rationale: "mはmass（質量）です。" }, { text: "モーメント", isCorrect: false, rationale: "モーメントは 'M' です。" }] },
+    { question: "光子のエネルギー E = hν の 'h' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "高さ", isCorrect: false, rationale: "高さも 'h' ですがこの公式では物理定数です。" }, { text: "プランク定数", isCorrect: true, rationale: "hはプランク定数です。" }, { text: "熱量", isCorrect: false, rationale: "熱量は 'Q' です。" }, { text: "ヘンリー", isCorrect: false, rationale: "ヘンリーはインダクタンスの単位です。" }] },
+    { question: "ド・ブロイ波長 λ = h/p の 'p' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "運動量", isCorrect: true, rationale: "pはmomentum（運動量）です。" }, { text: "圧力", isCorrect: false, rationale: "圧力は 'P' です。" }, { text: "仕事率", isCorrect: false, rationale: "仕事率も 'P' です。" }, { text: "プランク定数", isCorrect: false, rationale: "プランク定数は 'h' です。" }] },
+    { question: "クーロンの法則 F = k(q1q2/r²) の 'q' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "熱量", isCorrect: false, rationale: "熱量は 'Q' ですがここでは電荷です。" }, { text: "質量", isCorrect: false, rationale: "質量は 'm' です。" }, { text: "電荷", isCorrect: true, rationale: "qはcharge（電荷）です。" }, { text: "クォーク", isCorrect: false, rationale: "クォークは素粒子です。" }] },
+    { question: "万有引力の法則 F = G(Mm/r²) の 'G' は何を表すでしょう？", difficulty: 1, category: "公式", answerOptions: [{ text: "重力加速度", isCorrect: false, rationale: "重力加速度は 'g' です。" }, { text: "万有引力定数", isCorrect: true, rationale: "Gは万有引力定数です。" }, { text: "ギガ", isCorrect: false, rationale: "ギガは10の9乗を表す接頭辞です。" }, { text: "グラム", isCorrect: false, rationale: "グラムは質量の単位です。" }] },
+
+    // === NORMAL: 現象 (40問) ===
+    { question: "救急車が近づくとき音が高く聞こえる現象は？", difficulty: 2, category: "現象", answerOptions: [{ text: "ドップラー効果", isCorrect: true, rationale: "音源が動くことで周波数が変化します。" }, { text: "うなり", isCorrect: false, rationale: "うなりは2つの音の干渉です。" }, { text: "共鳴", isCorrect: false, rationale: "共鳴は振動が大きくなる現象です。" }, { text: "回折", isCorrect: false, rationale: "回折は波が回り込む現象です。" }] },
+    { question: "飛行機が飛ぶ主な原理は？", difficulty: 2, category: "現象", answerOptions: [{ text: "作用・反作用", isCorrect: false, rationale: "推進力はそうですが浮く力ではありません。" }, { text: "アルキメデスの原理", isCorrect: false, rationale: "それは船が浮く原理です。" }, { text: "ベルヌーイの定理", isCorrect: true, rationale: "翼の上下の圧力差で揚力を得ます。" }, { text: "電磁誘導", isCorrect: false, rationale: "電気と磁気は関係ありません。" }] },
+    { question: "虹が見えるのは光のどの性質のため？", difficulty: 2, category: "現象", answerOptions: [{ text: "分散と反射", isCorrect: true, rationale: "水滴がプリズムの役割をします。" }, { text: "回折のみ", isCorrect: false, rationale: "回折は虹の主原因ではありません。" }, { text: "干渉のみ", isCorrect: false, rationale: "干渉はシャボン玉の色などです。" }, { text: "偏光のみ", isCorrect: false, rationale: "偏光は液晶などに使われます。" }] },
+    { question: "エネルギー保存の法則とは？", difficulty: 2, category: "現象", answerOptions: [{ text: "エネルギーは増え続ける", isCorrect: false, rationale: "エネルギーは勝手に増えません。" }, { text: "形を変えるが総量は不変", isCorrect: true, rationale: "位置エネルギーと運動エネルギーの交換が例です。" }, { text: "最終的に熱になる", isCorrect: false, rationale: "そうなることもありますが法則の主旨とは違います。" }, { text: "作ったり消したりできる", isCorrect: false, rationale: "エネルギーは生まれたり消えたりしません。" }] },
+    { question: "慣性の法則とは？", difficulty: 2, category: "現象", answerOptions: [{ text: "物体は常に動く", isCorrect: false, rationale: "静止物体は静止し続けます。" }, { text: "力が働くと加速する", isCorrect: false, rationale: "それは運動方程式です。" }, { text: "運動状態を保とうとする", isCorrect: true, rationale: "電車が急停車したときの動きが例です。" }, { text: "作用には反作用がある", isCorrect: false, rationale: "それは作用・反作用の法則です。" }] },
+    { question: "電子レンジが使う電磁波は？", difficulty: 2, category: "現象", answerOptions: [{ text: "赤外線", isCorrect: false, rationale: "赤外線はトースターです。" }, { text: "紫外線", isCorrect: false, rationale: "紫外線は殺菌灯です。" }, { text: "マイクロ波", isCorrect: true, rationale: "水の分子を振動させて加熱します。" }, { text: "X線", isCorrect: false, rationale: "X線はレントゲンです。" }] },
+    { question: "作用・反作用の法則の例は？", difficulty: 2, category: "現象", answerOptions: [{ text: "ボールが落ちる", isCorrect: false, rationale: "これは重力です。" }, { text: "ロケットが飛ぶ", isCorrect: true, rationale: "ガス噴射の反作用で進みます。" }, { text: "虫眼鏡で紙が燃える", isCorrect: false, rationale: "これは光エネルギーの集中です。" }, { text: "電車で体が倒れる", isCorrect: false, rationale: "これは慣性です。" }] },
+    { question: "熱の伝わり方でないものは？", difficulty: 2, category: "現象", answerOptions: [{ text: "伝導", isCorrect: false, rationale: "伝導は物質内を熱が伝わることです。" }, { text: "対流", isCorrect: false, rationale: "対流は流体が動いて熱を運びます。" }, { text: "放射", isCorrect: false, rationale: "放射は電磁波で熱が伝わります。" }, { text: "昇華", isCorrect: true, rationale: "昇華は固体から気体への状態変化です。" }] },
+    { question: "ブラウン運動の原因は？", difficulty: 2, category: "現象", answerOptions: [{ text: "微粒子自身のエネルギー", isCorrect: false, rationale: "原因は外部からの影響です。" }, { text: "周りの分子の衝突", isCorrect: true, rationale: "分子の不規則な衝突で動きます。" }, { text: "重力", isCorrect: false, rationale: "重力は落下させますが不規則運動の原因ではありません。" }, { text: "静電気", isCorrect: false, rationale: "静電気はブラウン運動の主原因ではありません。" }] },
+    { question: "シャボン玉が色づく理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "光の干渉", isCorrect: true, rationale: "膜の表と裏で反射した光が干渉します。" }, { text: "光の散乱", isCorrect: false, rationale: "散乱は空が青い理由です。" }, { text: "光の偏光", isCorrect: false, rationale: "偏光は液晶ディスプレイの原理です。" }, { text: "光の直進", isCorrect: false, rationale: "直進は影ができる理由です。" }] },
+    { question: "金属が熱で膨張する理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "原子が大きくなる", isCorrect: false, rationale: "原子の大きさは変わりません。" }, { text: "原子の数が増える", isCorrect: false, rationale: "原子の数は不変です。" }, { text: "原子の振動が激しくなる", isCorrect: true, rationale: "振動で原子間の距離が広がります。" }, { text: "原子の引力が強まる", isCorrect: false, rationale: "引力はむしろ弱まります。" }] },
+    { question: "雲が空に浮かぶ理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "空気より軽い", isCorrect: false, rationale: "雲粒は空気より重いです。" }, { text: "上昇気流と空気抵抗", isCorrect: true, rationale: "落下速度より上昇気流が強いためです。" }, { text: "地球の遠心力", isCorrect: false, rationale: "遠心力は雲を浮かせるほど強くありません。" }, { text: "静電気", isCorrect: false, rationale: "静電気は浮遊の主原因ではありません。" }] },
+    { question: "磁石が鉄を引きつける理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "鉄が磁気を帯びている", isCorrect: false, rationale: "普段の鉄は磁気を帯びていません。" }, { text: "N極とS極が引き合う", isCorrect: false, rationale: "鉄には元々N/S極はありません。" }, { text: "鉄の中の磁区が整列", isCorrect: true, rationale: "鉄が磁石になる（磁化される）ためです。" }, { text: "静電気", isCorrect: false, rationale: "これは磁力による現象です。" }] },
+    { question: "空が青く見える理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "レイリー散乱", isCorrect: true, rationale: "青い光が強く散乱されるためです。" }, { text: "ミー散乱", isCorrect: false, rationale: "ミー散乱は雲が白い理由です。" }, { text: "光の反射", isCorrect: false, rationale: "空は何かを反射していません。" }, { text: "光の屈折", isCorrect: false, rationale: "屈折は蜃気楼の原因です。" }] },
+    { question: "寒い日に窓が曇る理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "窓が汚れている", isCorrect: false, rationale: "汚れは主原因ではありません。" }, { text: "二酸化炭素が増える", isCorrect: false, rationale: "二酸化炭素は関係ありません。" }, { text: "水蒸気の凝結", isCorrect: true, rationale: "空気中の水蒸気が冷やされ水滴になります。" }, { text: "窓から水分が染み出す", isCorrect: false, rationale: "ガラスから水分は染み出しません。" }] },
+    { question: "静電気が起きる原因は？", difficulty: 2, category: "現象", answerOptions: [{ text: "湿度が高い", isCorrect: false, rationale: "湿度が低いと起きやすくなります。" }, { text: "摩擦による電子の移動", isCorrect: true, rationale: "物質が電気を帯びる（帯電する）ためです。" }, { text: "体が磁気を帯びる", isCorrect: false, rationale: "静電気は電気の現象です。" }, { text: "体温が高い", isCorrect: false, rationale: "体温は直接関係ありません。" }] },
+    { question: "音が真空中を伝わらない理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "温度が低い", isCorrect: false, rationale: "温度は音速に影響しますが原因ではありません。" }, { text: "音を伝える媒質がない", isCorrect: true, rationale: "音は物質の振動だからです。" }, { text: "圧力がない", isCorrect: false, rationale: "媒質がないことが原因です。" }, { text: "光がない", isCorrect: false, rationale: "音と光は別々の現象です。" }] },
+    { question: "蜃気楼が見える理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "反射", isCorrect: false, rationale: "反射は鏡のような現象です。" }, { text: "屈折", isCorrect: true, rationale: "空気の密度差で光が曲がるためです。" }, { text: "干渉", isCorrect: false, rationale: "干渉は波が重なる現象です。" }, { text: "回折", isCorrect: false, rationale: "回折は波が回り込む現象です。" }] },
+    { question: "湯たんぽが長時間温かい理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "沸点が高い", isCorrect: false, rationale: "保温性とは直接関係ありません。" }, { text: "比熱が大きい", isCorrect: true, rationale: "水は温まりにくく冷めにくい性質だからです。" }, { text: "密度が高い", isCorrect: false, rationale: "密度は保温性と直接関係ありません。" }, { text: "透明である", isCorrect: false, rationale: "透明性は保温性の主原因ではありません。" }] },
+    { question: "遠くの花火の音が遅れて聞こえる理由は？", difficulty: 2, category: "現象", answerOptions: [{ text: "音速が光速より遅い", isCorrect: true, rationale: "光は一瞬で届きますが音は遅れます。" }, { text: "音が中心から広がる", isCorrect: false, rationale: "光も同様に中心から広がります。" }, { text: "空気が邪魔をする", isCorrect: false, rationale: "空気は音を伝える媒質です。" }, { text: "人間の目が耳より先に反応する", isCorrect: false, rationale: "人間の反応速度の問題ではありません。" }] },
+
+    // === HARD: 偉人・用語・科学史 (40問) ===
+    { question: "物理学史上最も知的な会議と言われる1927年の会議は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "世界物理学会議", isCorrect: false, rationale: "そのような名称の会議はありません。" }, { text: "ソルヴェイ会議", isCorrect: true, rationale: "量子力学の発展に重要な役割を果たしました。" }, { text: "マンハッタン計画", isCorrect: false, rationale: "これは原爆開発計画です。" }, { text: "コペンハーゲン会議", isCorrect: false, rationale: "この有名な会議の名前ではありません。" }] },
+    { question: "「クォーク」の名前の由来は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "ギリシャ神話", isCorrect: false, rationale: "クォークの由来は異なります。" }, { text: "ペットの猫", isCorrect: false, rationale: "シュレーディンガーの猫とは関係ありません。" }, { text: "小説の一節", isCorrect: true, rationale: "ジェイムズ・ジョイスの小説から着想を得ました。" }, { text: "サンスクリット語", isCorrect: false, rationale: "クォークの直接の由来ではありません。" }] },
+    { question: "「シュレーディンガーの猫」が問う問題は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "生命倫理", isCorrect: false, rationale: "思考実験の本質ではありません。" }, { text: "観測問題", isCorrect: true, rationale: "重ね合わせ状態がいつ確定するのかを問うています。" }, { text: "時間の不可逆性", isCorrect: false, rationale: "この思考実験の主題ではありません。" }, { text: "相対性理論との矛盾", isCorrect: false, rationale: "量子力学内部の解釈の問題です。" }] },
+    { question: "核分裂を発見したのにノーベル賞を逃した女性物理学者は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "マリ・キュリー", isCorrect: false, rationale: "彼女は2度受賞しています。" }, { text: "リーゼ・マイトナー", isCorrect: true, rationale: "共同研究者のオットー・ハーンのみが受賞しました。" }, { text: "ロザリンド・フランクリン", isCorrect: false, rationale: "彼女はDNAの研究者です。" }, { text: "エミー・ネーター", isCorrect: false, rationale: "彼女は数学者です。" }] },
+    { question: "「パラダイムシフト」という言葉を広めた科学哲学者は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "カール・ポパー", isCorrect: false, rationale: "彼は「反証可能性」を提唱しました。" }, { text: "トーマス・クーン", isCorrect: true, rationale: "著書『科学革命の構造』で提唱しました。" }, { text: "アイザック・アシモフ", isCorrect: false, rationale: "彼はSF作家です。" }, { text: "カール・セーガン", isCorrect: false, rationale: "彼は天文学者です。" }] },
+    { question: "未来は完全に予測可能と考える思考実験上の存在は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "マクスウェルの悪魔", isCorrect: false, rationale: "熱力学第二法則に関する存在です。" }, { text: "ラプラスの悪魔", isCorrect: true, rationale: "因果的決定論の概念を象徴します。" }, { text: "チューリング・マシン", isCorrect: false, rationale: "計算の理論モデルです。" }, { text: "パウリ効果の悪魔", isCorrect: false, rationale: "そのような存在は提唱されていません。" }] },
+    { question: "超伝導体が磁場を排除する現象は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "ピンチ効果", isCorrect: false, rationale: "プラズマが収縮する現象です。" }, { text: "ホール効果", isCorrect: false, rationale: "導体に電圧が生じる現象です。" }, { text: "マイスナー効果", isCorrect: true, rationale: "これにより超伝導体は磁石の上で浮きます。" }, { text: "ゼーベック効果", isCorrect: false, rationale: "温度差で電圧が生じる現象です。" }] },
+    { question: "極端な無口さを表す非公式な単位「1ディラック」の由来となった物理学者は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "ニールス・ボーア", isCorrect: false, rationale: "ボーアは議論好きでした。" }, { text: "ポール・ディラック", isCorrect: true, rationale: "彼の無口さから同僚が冗談で作りました。" }, { text: "アルベルト・アインシュタイン", isCorrect: false, rationale: "この単位の由来ではありません。" }, { text: "アイザック・ニュートン", isCorrect: false, rationale: "この単位の由来ではありません。" }] },
+    { question: "宇宙マイクロ波背景放射を発見した時、彼らは何を研究していた？", difficulty: 3, category: "科学史", answerOptions: [{ text: "超新星爆発", isCorrect: false, rationale: "彼らの目的ではありませんでした。" }, { text: "人工衛星通信のノイズ除去", isCorrect: true, rationale: "どうしても消えないノイズが宇宙の始まりの光でした。" }, { text: "太陽フレア", isCorrect: false, rationale: "太陽物理学の研究ではありませんでした。" }, { text: "地球外生命体探査", isCorrect: false, rationale: "SETIのようなプロジェクトではありませんでした。" }] },
+    { question: "ニュートンが後半生に就いていた公職は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "国会議員", isCorrect: false, rationale: "議員にもなりましたが主な仕事ではありません。" }, { text: "王立協会会長", isCorrect: false, rationale: "これは名誉職です。" }, { text: "王立造幣局長官", isCorrect: true, rationale: "通貨偽造の取り締まりで活躍しました。" }, { text: "大学学長", isCorrect: false, rationale: "教授職には就いていましたが学長ではありません。" }] },
+    { question: "中性子を発見した物理学者は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "アーネスト・ラザフォード", isCorrect: false, rationale: "ラザフォードは原子核を発見しました。" }, { text: "ジェームズ・チャドウィック", isCorrect: true, rationale: "ラザフォードの弟子で、1932年に発見しました。" }, { text: "J.J. トムソン", isCorrect: false, rationale: "J.J. トムソンは電子を発見しました。" }, { text: "エンリコ・フェルミ", isCorrect: false, rationale: "フェルミは核反応の研究で知られます。" }] },
+    { question: "電子を発見し「ぶどうパン模型」を提唱したのは？", difficulty: 3, category: "科学史", answerOptions: [{ text: "ジョン・ドルトン", isCorrect: false, rationale: "ドルトンは近代原子説の父です。" }, { text: "アーネスト・ラザフォード", isCorrect: false, rationale: "ラザフォードは惑星模型です。" }, { text: "ニールス・ボーア", isCorrect: false, rationale: "ボーアは量子条件を導入しました。" }, { text: "J.J. トムソン", isCorrect: true, rationale: "陰極線の実験から電子を発見しました。" }] },
+    { question: "「エーテル」の存在を否定した有名な実験は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "キャヴェンディッシュの実験", isCorrect: false, rationale: "万有引力定数を測定しました。" }, { text: "ヤングの実験", isCorrect: false, rationale: "光の波動性を示しました。" }, { text: "マイケルソン・モーリーの実験", isCorrect: true, rationale: "特殊相対性理論の基礎となりました。" }, { text: "ミリカン油滴の実験", isCorrect: false, rationale: "電気素量を測定しました。" }] },
+    { question: "「エネルギー量子仮説」を提唱し量子論の扉を開いたのは？", difficulty: 3, category: "科学史", answerOptions: [{ text: "マックス・プランク", isCorrect: true, rationale: "黒体放射の問題を解決しました。" }, { text: "アルベルト・アインシュタイン", isCorrect: false, rationale: "彼は光量子仮説を提唱しました。" }, { text: "ルートヴィッヒ・ボルツマン", isCorrect: false, rationale: "彼は統計力学の父です。" }, { text: "ヴィルヘルム・ヴィーン", isCorrect: false, rationale: "ヴィーンの変位則で知られます。" }] },
+    { question: "近代化学の基礎を築いた『懐疑的化学者』の著者は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "アイザック・ニュートン", isCorrect: false, rationale: "彼の主著は『プリンキピア』です。" }, { text: "ルネ・デカルト", isCorrect: false, rationale: "彼の主著は『方法序説』です。" }, { text: "ロバート・ボイル", isCorrect: true, rationale: "ボイルの法則でも知られます。" }, { text: "アントワーヌ・ラヴォアジエ", isCorrect: false, rationale: "彼の主著は『化学原論』です。" }] },
+    { question: "「エントロピー」の概念を導入したのは？", difficulty: 3, category: "科学史", answerOptions: [{ text: "ジェームズ・ワット", isCorrect: false, rationale: "ワットは蒸気機関の改良者です。" }, { text: "サディ・カルノー", isCorrect: false, rationale: "カルノーは熱機関の理論家です。" }, { text: "ジェームズ・ジュール", isCorrect: false, rationale: "ジュールは熱の仕事当量の測定者です。" }, { text: "ルドルフ・クラウジウス", isCorrect: true, rationale: "熱力学第二法則を定式化しました。" }] },
+    { question: "第1回ノーベル物理学賞を受賞したレントゲンが発見したものは？", difficulty: 3, category: "科学史", answerOptions: [{ text: "放射線", isCorrect: false, rationale: "放射線はベクレルが発見しました。" }, { text: "X線", isCorrect: true, rationale: "未知の放射線としてX線と名付けました。" }, { text: "電子", isCorrect: false, rationale: "電子はJ.J.トムソンが発見しました。" }, { text: "中性子", isCorrect: false, rationale: "中性子はチャドウィックが発見しました。" }] },
+    { question: "ヒッグス粒子の存在を予言した物理学者は？", difficulty: 3, category: "科学史", answerOptions: [{ text: "スティーヴン・ホーキング", isCorrect: false, rationale: "ホーキングはブラックホールの研究者です。" }, { text: "リチャード・ファインマン", isCorrect: false, rationale: "ファインマンは量子電磁力学の大家です。" }, { text: "ピーター・ヒッグス", isCorrect: true, rationale: "彼の理論は2012年に証明されました。" }, { text: "マレー・ゲルマン", isCorrect: false, rationale: "ゲルマンはクォーク模型の提唱者です。" }] },
+    { question: "天動説を体系化し西洋の宇宙観を長らく支配したのは？", difficulty: 3, category: "科学史", answerOptions: [{ text: "アリストテレス", isCorrect: false, rationale: "彼は天動説を支持しましたが体系化は別人物です。" }, { text: "アリスタルコス", isCorrect: false, rationale: "彼は古代の地動説論者です。" }, { text: "エラトステネス", isCorrect: false, rationale: "彼は地球の大きさを測定しました。" }, { text: "クラウディオス・プトレマイオス", isCorrect: true, rationale: "著書『アルマゲスト』で体系化しました。" }] },
+    { question: "電磁誘導の法則を発見し電気モーターの基礎を築いたのは？", difficulty: 3, category: "科学史", answerOptions: [{ text: "アレッサンドロ・ボルタ", isCorrect: false, rationale: "ボルタは電池の発明者です。" }, { text: "アンドレ＝マリ・アンペール", isCorrect: false, rationale: "アンペールは電流と磁場の研究者です。" }, { text: "マイケル・ファラデー", isCorrect: true, rationale: "実験を通して電磁気学の扉を開きました。" }, { text: "ゲオルク・オーム", isCorrect: false, rationale: "オームはオームの法則の発見者です。" }] }
+];
+
+const startScreen = document.getElementById('start-screen');
+const quizScreen = document.getElementById('quiz-screen');
+const resultScreen = document.getElementById('result-screen');
+const difficultyBtns = document.querySelectorAll('.difficulty-btn');
+const nextBtn = document.getElementById('next-btn');
+const restartBtn = document.getElementById('restart-btn');
+const questionNumberEl = document.getElementById('question-number');
+const scoreEl = document.getElementById('score');
+const progressBar = document.getElementById('progress-bar');
+const timerEl = document.getElementById('timer');
+const questionTextEl = document.getElementById('question-text');
+const answerOptionsEl = document.getElementById('answer-options');
+const feedbackEl = document.getElementById('feedback');
+const rationaleTextEl = document.getElementById('rationale-text');
+const confettiContainer = document.getElementById('confetti-container');
+const resultConfettiContainer = document.getElementById('result-confetti-container');
+
+let currentQuestions = [];
+let userAnswers = [];
+let currentQuestionIndex = 0;
+let score = 0;
+let timerInterval;
+let timeRemaining;
+
+const MAX_TIME = 10;
+const QUESTIONS_PER_ROUND = 10;
+const BASE_SCORE = 1000;
+const TIME_BONUS_MULTIPLIER = 20;
+
+function shuffleArray(array) {
+    for (let i = array.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [array[i], array[j]] = [array[j], array[i]];
+    }
+    return array;
+}
+
+function selectQuestions(difficulty) {
+    let difficultyMap = {'easy': 1, 'normal': 2, 'hard': 3};
+    let targetDifficulty = difficultyMap[difficulty];
+    
+    let filteredBank = questionBank.filter(q => q.difficulty === targetDifficulty);
+    return shuffleArray(filteredBank).slice(0, QUESTIONS_PER_ROUND);
+}
+
+
+function initializeQuiz(difficulty) {
+    currentQuestions = selectQuestions(difficulty);
+    currentQuestionIndex = 0;
+    score = 0;
+    userAnswers = [];
+    
+    startScreen.classList.add('hidden');
+    resultScreen.classList.add('hidden');
+    quizScreen.classList.remove('hidden');
+    
+    scoreEl.textContent = score;
+    displayQuestion();
+}
+
+function startTimer() {
+    timeRemaining = MAX_TIME * 10;
+    timerEl.textContent = (timeRemaining / 10).toFixed(1);
+    timerEl.classList.remove('text-red-500', 'timer-pulse');
+
+    timerInterval = setInterval(() => {
+        timeRemaining--;
+        timerEl.textContent = (timeRemaining / 10).toFixed(1);
+        if (timeRemaining <= 30) { 
+            timerEl.classList.add('text-red-500', 'timer-pulse'); 
+        }
+        if (timeRemaining <= 0) {
+            clearInterval(timerInterval);
+            handleTimeout();
+        }
+    }, 100);
+}
+
+function handleTimeout() {
+    userAnswers.push({ isCorrect: false });
+    const options = answerOptionsEl.getElementsByTagName('button');
+    let correctOptionEl;
+    for (let i = 0; i < options.length; i++) {
+        options[i].classList.add('disabled');
+        if (options[i].dataset.correct === 'true') {
+            correctOptionEl = options[i];
+        }
+    }
+    correctOptionEl.classList.add('correct');
+    rationaleTextEl.textContent = "時間切れ！ 正解は: " + correctOptionEl.textContent;
+    feedbackEl.className = 'mt-6 text-center p-4 rounded-lg bg-yellow-500/20 text-yellow-300';
+    nextBtn.classList.remove('hidden');
+}
+
+function displayQuestion() {
+    clearInterval(timerInterval);
+    const questionData = currentQuestions[currentQuestionIndex];
+
+    questionNumberEl.textContent = currentQuestionIndex + 1;
+    progressBar.style.width = `${((currentQuestionIndex + 1) / QUESTIONS_PER_ROUND) * 100}%`;
+    questionTextEl.textContent = questionData.question;
+    answerOptionsEl.innerHTML = '';
+    
+    shuffleArray(questionData.answerOptions).forEach((option) => {
+        const button = document.createElement('button');
+        button.textContent = option.text;
+        button.dataset.correct = option.isCorrect;
+        button.dataset.rationale = option.rationale;
+        button.className = 'w-full p-4 border-2 border-slate-600 rounded-lg text-left hover:bg-slate-700/50 btn text-slate-300';
+        button.onclick = () => selectAnswer(button);
+        answerOptionsEl.appendChild(button);
+    });
+
+    feedbackEl.classList.add('hidden');
+    nextBtn.classList.add('hidden');
+    startTimer();
+}
+
+function selectAnswer(selectedButton) {
+    clearInterval(timerInterval);
+    const isCorrect = selectedButton.dataset.correct === 'true';
+    const rationale = selectedButton.dataset.rationale;
+    userAnswers.push({ isCorrect: isCorrect });
+
+    const optionButtons = answerOptionsEl.querySelectorAll('button');
+    optionButtons.forEach(btn => {
+        btn.disabled = true;
+        btn.classList.add('disabled');
+        if (btn.dataset.correct === 'true') {
+            btn.classList.add('correct');
+        }
+    });
+    
+    if (isCorrect) {
+        const timeBonus = timeRemaining * TIME_BONUS_MULTIPLIER;
+        score += BASE_SCORE + timeBonus;
+        selectedButton.classList.add('correct');
+        rationaleTextEl.textContent = "正解！ " + rationale;
+        feedbackEl.className = 'mt-6 text-center p-4 rounded-lg bg-green-500/20 text-green-300';
+        triggerConfetti(confettiContainer);
+    } else {
+        selectedButton.classList.add('incorrect');
+        rationaleTextEl.textContent = "不正解。 " + rationale;
+        feedbackEl.className = 'mt-6 text-center p-4 rounded-lg bg-red-500/20 text-red-300';
+    }
+
+    scoreEl.textContent = score;
+    feedbackEl.classList.remove('hidden');
+    nextBtn.classList.remove('hidden');
+}
+
+function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < currentQuestions.length) {
+        displayQuestion();
+    } else {
+        showResults();
+    }
+}
+
+function showResults() {
+    quizScreen.classList.add('hidden');
+    resultScreen.classList.remove('hidden');
+    
+    const correctAnswers = userAnswers.filter(a => a.isCorrect).length;
+    document.getElementById('correct-answers').textContent = correctAnswers;
+
+    const finalScoreEl = document.getElementById('final-score');
+    let currentScore = 0;
+    const scoreCounter = setInterval(() => {
+        if (score === 0) {
+            finalScoreEl.textContent = 0;
+            clearInterval(scoreCounter);
+            return;
+        }
+        currentScore += Math.ceil(score / 100);
+        if (currentScore >= score) {
+            currentScore = score;
+            clearInterval(scoreCounter);
+        }
+        finalScoreEl.textContent = currentScore;
+    }, 10);
+
+    let rank = 'C';
+    let rankDescription = '挑戦者！何度も挑戦して知識を深めよう。';
+    if (score >= 27000) { rank = 'P'; rankDescription = '完璧！あなたは物理学の探求者だ！'; } 
+    else if (score >= 21000) { rank = 'S'; rankDescription = '素晴らしい！深い理解が感じられる。'; } 
+    else if (score >= 15000) { rank = 'A'; rankDescription = 'お見事！ほとんどの問題を理解している。'; } 
+    else if (score >= 9000) { rank = 'B'; rankDescription = '良い調子！苦手な分野を復習しよう。'; }
+
+    document.getElementById('final-rank').textContent = rank;
+    document.getElementById('rank-description').textContent = rankDescription;
+    
+    if (rank === 'S' || rank === 'P') {
+        setTimeout(() => triggerConfetti(resultConfettiContainer, 150), 500);
+    }
+}
+
+function triggerConfetti(container, count = 60) {
+    container.innerHTML = '';
+    const colors = ['#f43f5e', '#ec4899', '#d946ef', '#a855f7', '#8b5cf6', '#6366f1', '#3b82f6', '#0ea5e9', '#06b6d4', '#14b8a6', '#22c55e', '#84cc16', '#eab308', '#f97316'];
+    for (let i = 0; i < count; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti-piece';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.left = `${Math.random() * 100}%`;
+        confetti.style.animationDelay = `${Math.random() * 0.5}s`;
+        confetti.style.animationDuration = `${Math.random() * 2 + 2}s`;
+        container.appendChild(confetti);
+    }
+    setTimeout(() => container.innerHTML = '', 4000);
+}
+
+difficultyBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+        initializeQuiz(btn.dataset.difficulty);
+    });
+});
+
+nextBtn.addEventListener('click', nextQuestion);
+restartBtn.addEventListener('click', () => {
+    resultScreen.classList.add('hidden');
+    startScreen.classList.remove('hidden');
+});
+
+</script>
+</body>
+</html>
